@@ -7,12 +7,14 @@ Encoding spec (canonical geometry, all lengths in mm on a 180 x 120 mm figure):
               one row per group.  Each group row is split into an upper half
               (event teeth) and a lower half (censoring teeth).
 
-  Header    : reserved x<0 margin of the comb band (left of the x=0 divider).
+  Header    : compact run of digit bars right-aligned against the x=0
+              divider (x<0), hanging from the first row's centre line.
               Contains, per figure:
                 - 4 significand digit-bars + 1 exponent bar encoding t_max
                 - 4 digit-bars per group encoding N0_g
-              Digit bars have height = (digit + 0.5) * LEVEL_MM, so a bar of
-              height h decodes to round(h / LEVEL_MM - 0.5) in 0..9.
+              Header bars sit at HEADER_PITCH_MM spacing with height
+              (digit + 1) * HEADER_LEVEL_MM, so a bar of height h decodes
+              to round(h / HEADER_LEVEL_MM - 1) in 0..9.
               The exponent bar encodes e + 4 in the same scale (e in -4..5),
               giving t_max ~= (sig / 1000) * 10**e with sig in [1000, 9999].
 
@@ -79,6 +81,12 @@ HEADER_MM = 26.0           # reserved header margin left of x=0 (5 + 5G bars, G<
 
 PITCH_MM = 0.45            # height unit of a unary count tooth
 LEVEL_MM = 0.6             # height unit of a digit level
+# compact header (t_max, N0s): digit bars right-aligned against x = 0,
+# hanging from the first row's centre line like censor teeth;
+# height = (digit + 1) * HEADER_LEVEL_MM (0.3..3.0 mm)
+HEADER_LEVEL_MM = 0.3
+HEADER_PITCH_MM = 0.6
+HEADER_GAP_MM = 1.0        # clearance between last header bar and x = 0
 TOOTH_W_MM = 0.25          # tooth width
 EPS_COLLIDE_MM = 0.4       # time gap below which a slot is packed to the strip
 TICK_MM = 0.05             # time granularity inside a packet
@@ -179,7 +187,7 @@ def _encode_tmax(t_max: float):
     return _enc_digits(sig, 4), e
 
 
-CALIB_W_REF_MM = 4.5          # = 10 * PITCH_MM; alpha = 0.1
+CALIB_W_REF_MM = 10 * PITCH_MM  # ten unary count units (4.5 mm); alpha = 0.1
 CALIB_ALPHA = 0.1             # count = h / (CALIB_ALPHA * w_ref)
 
 
@@ -264,21 +272,16 @@ def render_survival_comb(groups: list[EventProcess], path: str,
     # ---- header --------------------------------------------------------
     step_data = 1.0 / (COMB_X1_MM - COMB_X0_MM) * t_max   # 1 mm in data units
     sig, e = _encode_tmax(t_max)
-    hx = -hdr_data + 0.5 * step_data
-    # header layout is anchored at x=0 going left: last bars nearest divider
-    # header digits sit in the rows zone, just above the packet strip:
-    # strip occupies the lower STRIP_H_MM of the band (data-y 0..STRIP_H)
-    yb = (COMB_ROWS_BOT_MM - COMB_BAND_TOP_MM) + 0.5  # bottom of digit bars
-    y_hdr = yb + 12.0 * LEVEL_MM
+    hdr_digits = list(sig) + [e + 4]
+    for g in groups:
+        hdr_digits += _enc_digits(g.n0, 4)
+    hdr_base = (COMB_BAND_BOT_MM - COMB_BAND_TOP_MM) - half_mm  # row-0 centre
     if not bare_band:
-        for j, dg in enumerate(sig):
-            digit_bar(hx + j * step_data, y_hdr, dg, up=False)
-        digit_bar(hx + 4 * step_data, y_hdr, e + 4, up=False)
-        hx += 5 * step_data
-        for g in groups:
-            for j, dg in enumerate(_enc_digits(g.n0, 4)):
-                digit_bar(hx + j * step_data, y_hdr, dg, up=False)
-            hx += 5 * step_data        # 4 digits + gap
+        n_hdr = len(hdr_digits)
+        for j, dg in enumerate(hdr_digits):
+            x_mm = -(HEADER_GAP_MM + (n_hdr - 1 - j) * HEADER_PITCH_MM)
+            bar(x_mm * step_data, hdr_base,
+                (dg + 1.0) * HEADER_LEVEL_MM, up=False)
 
     # ---- teeth ---------------------------------------------------------
     band_h_mm = COMB_BAND_BOT_MM - COMB_BAND_TOP_MM
@@ -776,15 +779,30 @@ def decode_survival_comb(img_path, n_groups: int = 1) -> DecodeResult:
 
     # --- header: clusters left of x0 inside the band
     # header digits occupy the left margin above the packet strip
-    hdr = ink[band_top:strip_top + 1, max(0, x0 - int(HEADER_MM * ppmm) - 2):x0 - 1]
+    hx0 = max(0, x0 - int(HEADER_MM * ppmm) - 2)
+    hdr = ink[band_top:strip_top + 1, hx0:x0 - 1]
+    hdark = ink_dark[band_top:strip_top + 1, hx0:x0 - 1]
+    # background column between the last header bar and x = 0 (carries
+    # only the light guide line), subtracted row-wise
+    bg = hdark[:, -1]
     hcols = hdr.sum(axis=0)
     hcl = _clusters(hcols > 0)
     heights = []
     for a, b in hcl:
         colrun = hdr[:, a:b + 1].any(axis=1)
         ys = np.flatnonzero(colrun)
-        heights.append((ys.max() - ys.min() + 1) / ppmm_y if len(ys) else 0.0)
-    digits = [int(round(h / LEVEL_MM - 0.5)) for h in heights]
+        if not len(ys):
+            heights.append(0.0)
+            continue
+        # sub-pixel height: integrated anti-aliased darkness of the bar's
+        # densest column, normalised by its interior darkness
+        r0, r1 = max(0, ys.min() - 2), min(len(bg), ys.max() + 3)
+        cols = hdark[r0:r1, a:b + 1] - bg[r0:r1, None]
+        v = np.clip(cols[:, int(np.argmax(cols.sum(axis=0)))], 0.0, None)
+        inner = v[(ys.min() - r0) + 1:(ys.max() - r0)]
+        peak = float(np.median(inner)) if len(inner) else float(v.max())
+        heights.append(float(v.sum()) / max(peak, 1e-6) / ppmm_y)
+    digits = [int(round(h / HEADER_LEVEL_MM - 1.0)) for h in heights]
     if len(digits) < 5 + 4 * n_groups:
         res.warnings.append(f"header underrun: {len(digits)} bars")
         return res.finalize()
@@ -1177,6 +1195,22 @@ def _svg_filled_rects(path):
     return rects
 
 
+def _svg_header(hdr):
+    """Header bars (x < 0, above the strip) -> (t_max, [N0 per group]).
+    Bars are read left to right: 4 significand digits, 1 exponent digit,
+    then 4 digits per group; height = (digit + 1) * HEADER_LEVEL_MM."""
+    seq = sorted(hdr, key=lambda r: r["x"])
+    digits = [int(round(r["h"] / HEADER_LEVEL_MM - 1.0)) for r in seq]
+    if len(digits) < 9 or (len(digits) - 5) % 4:
+        raise ValueError(f"header bar count {len(digits)}")
+    if any(d < 0 or d > 9 for d in digits):
+        raise ValueError("header digit out of range")
+    t_max = _digits_to_int(digits[:4]) * 10.0 ** (digits[4] - 4)
+    n0s = [_digits_to_int(digits[p:p + 4])
+           for p in range(5, len(digits), 4)]
+    return t_max, n0s
+
+
 def decode_survival_comb_svg(path):
     """Decode a Survival Comb SVG purely from vector geometry (no metadata).
     Returns DecodeResult. Compatible with metadata-stripped SVG (Path B):
@@ -1195,33 +1229,8 @@ def decode_survival_comb_svg(path):
     strip = [r for r in bars if COMB_STRIP_TOP_MM <= r["y"] <= COMB_BAND_BOT_MM + 1]
 
     # ---- header -> t_max, N0s --------------------------------------------
-    hdr.sort(key=lambda r: r["x"])
-    x_start = COMB_X0_MM - HEADER_MM + 0.5      # hx anchor (mm)
-    def _digits_at(seq, base_x, n):
-        out = []
-        for j in range(n):
-            x = base_x + j * 1.0
-            cand = [r for r in seq if abs(r["x"] - x) < 0.45]
-            if not cand:
-                raise ValueError("svg header digit missing")
-            r = min(cand, key=lambda r: abs(r["x"] - x))
-            out.append(int(round(r["h"] / LEVEL_MM - 0.5)))
-        return out
     try:
-        sig = _digits_at(hdr, x_start, 4)
-        exp = _digits_at(hdr, x_start + 4.0, 1)[0] - 4
-        t_max = _digits_to_int(sig) * 10.0 ** exp
-        rest = hdr[len([r for r in hdr if r["x"] < x_start + 5.0]):]
-        # group N0s follow at stride 5mm
-        n0s = []
-        bx = x_start + 5.0
-        while any(abs(r["x"] - bx) < 0.45 for r in hdr):
-            try:
-                d4 = _digits_at(hdr, bx, 4)
-            except ValueError:
-                break
-            n0s.append(_digits_to_int(d4))
-            bx += 5.0
+        t_max, n0s = _svg_header(hdr)
     except Exception as e:
         raise ValueError(f"svg header decode failed: {e}")
     G = len(n0s)
@@ -1450,29 +1459,7 @@ def decode_level1(img_or_svg):
                 if 0.1 <= r["w"] <= 0.7 and 0.15 <= r["h"] <= 12
                 and r["fill"].lower() in ("#000000", "#000")]
         hdr = [r for r in bars if r["x"] + r["w"] < COMB_X0_MM - 0.5]
-        hdr.sort(key=lambda r: r["x"])
-        x_start = COMB_X0_MM - HEADER_MM + 0.5
-        def _dg(base_x, j):
-            x = base_x + j
-            cand = [r for r in hdr if abs(r["x"] - x) < 0.45]
-            return int(round(cand[0]["h"] / LEVEL_MM - 0.5))
-        sig = [_dg(x_start, j) for j in range(4)]
-        exp = _dg(x_start, 4) - 4
-        t_max = _digits_to_int(sig) * 10.0 ** exp
-        n0s = []
-        bx = x_start + 5.0
-        while True:
-            ds = []
-            for j in range(4):
-                x = bx + j
-                cand = [r for r in hdr if abs(r["x"] - x) < 0.45]
-                if not cand:
-                    break
-                ds.append(int(round(cand[0]["h"] / LEVEL_MM - 0.5)))
-            if len(ds) != 4:
-                break
-            n0s.append(_digits_to_int(ds))
-            bx += 5.0
+        t_max, n0s = _svg_header(hdr)
         G = len(n0s)
         row_mm = (COMB_ROWS_BOT_MM - COMB_BAND_TOP_MM) / G
         half = row_mm / 2
@@ -1480,7 +1467,8 @@ def decode_level1(img_or_svg):
         for gi in range(G):
             centre = COMB_BAND_TOP_MM + gi * row_mm + half
             ticks = [r for r in bars
-                     if abs(r["y"] + r["h"] - centre) < 0.3]
+                     if abs(r["y"] + r["h"] - centre) < 0.3
+                     and r["x"] >= COMB_X0_MM - 0.3]
             rows = []
             for r in sorted(ticks, key=lambda r: r["x"]):
                 t = (r["x"] + r["w"] / 2 - COMB_X0_MM) / (COMB_X1_MM - COMB_X0_MM) * t_max

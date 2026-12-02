@@ -297,8 +297,8 @@ def rev_fig2_anatomy():
     """Decoder view: magnified comb band with sparse callouts.
 
     The band sits directly beneath the x-axis; a decoded slot is
-    annotated as (t_i, n_i, d_i, c_i) so the mapping is readable in
-    seconds."""
+    callouts name structures only; the exact geometric mapping is stated
+    in the caption and Methods, not inside the figure."""
     from comb import (decode_survival_comb, COMB_BAND_TOP_MM,
                       COMB_ROWS_BOT_MM, COMB_STRIP_TOP_MM,
                       COMB_BAND_BOT_MM, FIG_H_MM, HEADER_MM)
@@ -311,7 +311,6 @@ def rev_fig2_anatomy():
                          calib_w_ref_mm=CALIB_W_REF_MM)
     img = plt.imread(p)
     h, w = img.shape[:2]
-    dec = decode_survival_comb(p)
     fig, axes = plt.subplots(2, 1, figsize=(7.5, 5.2),
                              gridspec_kw={"height_ratios": [3, 1.9]})
     axes[0].imshow(img); axes[0].axis("off")
@@ -332,37 +331,30 @@ def rev_fig2_anatomy():
     # label ink touches the encoding.
     row_c = (97.5 - 86) / 34          # teeth centre line fraction
     lab_y = 1.30 * ch                 # label baseline below the crop
-    axes[1].annotate("reference width: count = h/(0.1*w_ref)",
+    axes[1].annotate("reference glyph",
                      xy=(0.022 * w, 0.80 * ch), xytext=(0.06 * w, lab_y),
                      fontsize=8, ha="center", annotation_clip=False,
                      arrowprops=dict(arrowstyle="->", lw=0.7,
                                      connectionstyle="arc3,rad=0.15"))
-    axes[1].annotate("header: t_max, N0",
-                     xy=(0.10 * w, 0.15 * ch), xytext=(0.28 * w, lab_y),
+    axes[1].annotate("header",
+                     xy=(0.135 * w, (row_c + 0.06) * ch), xytext=(0.28 * w, lab_y),
                      fontsize=8, ha="center", annotation_clip=False,
                      arrowprops=dict(arrowstyle="->", lw=0.7,
                                      connectionstyle="arc3,rad=-0.15"))
-    axes[1].annotate("event mark (up: d_i)",
+    axes[1].annotate("event tooth (up)",
                      xy=(0.42 * w, (row_c - 0.05) * ch),
                      xytext=(0.48 * w, lab_y), fontsize=8, ha="center", annotation_clip=False,
                      arrowprops=dict(arrowstyle="->", lw=0.7,
                                      connectionstyle="arc3,rad=-0.12"))
-    axes[1].annotate("censor mark (down: c_i)",
+    axes[1].annotate("censor tooth (down)",
                      xy=(0.58 * w, (row_c + 0.05) * ch),
                      xytext=(0.66 * w, lab_y), fontsize=8, ha="center", annotation_clip=False,
                      arrowprops=dict(arrowstyle="->", lw=0.7,
                                      connectionstyle="arc3,rad=-0.12"))
-    axes[1].annotate("packet strip (sub-resolution bursts)",
+    axes[1].annotate("packet strip",
                      xy=(0.80 * w, 0.75 * ch),
                      xytext=(0.86 * w, lab_y), fontsize=8, ha="center", annotation_clip=False,
                      arrowprops=dict(arrowstyle="->", lw=0.7))
-    if dec.groups and len(dec.groups[0].times):
-        g = dec.groups[0]
-        i = len(g.times) // 3
-        axes[1].text(0.98 * w, lab_y + 0.16 * ch, "decoded slot: "
-                     f"(t={g.times[i]:.1f}, n={g.n[i]}, "
-                     f"d={g.d[i]}, c={g.c[i]})",
-                     fontsize=8, ha="right", clip_on=False)
     fig.tight_layout()
     fig.savefig(os.path.join(FIG, "FIGURE_2_anatomy.png"), dpi=300)
     plt.close(fig)

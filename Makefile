@@ -1,6 +1,6 @@
 PY ?= python3
 
-all: final sims degradation levels figs tables docs
+all: final sims degradation header levels figs tables docs
 
 # Canonical replication counts (the submitted results were generated
 # with these settings; do not lower them).
@@ -14,6 +14,9 @@ sims:
 
 degradation:
 	DEG_REPS=50 $(PY) scripts/run_degradation.py
+
+header:
+	HDR_REPS=20 $(PY) scripts/check_header_robustness.py
 
 levels:
 	LEVEL_REPS=10 $(PY) scripts/run_levels.py
@@ -34,4 +37,4 @@ docs: figs tables
 test:
 	$(PY) -m pytest tests/ -q
 
-.PHONY: all sims degradation levels figs tables docs test
+.PHONY: all sims degradation header levels figs tables docs test
