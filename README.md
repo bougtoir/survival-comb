@@ -18,7 +18,7 @@ number.
 
 ## Reproduce everything
 
-    make all        # ~40 min on 4 vCPUs; every stage is seeded
+    make all        # about 70 min on 4 vCPUs (measured); every stage is seeded
     make test       # exact round-trip tests
 
 | Target | Script(s) | Main outputs |
