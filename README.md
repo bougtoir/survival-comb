@@ -32,9 +32,17 @@ number.
 | `figs` | `make_figures.py` | `figures/FIGURE_*.png`, `figures_tiff/` |
 | `tables` | `make_tables.py` | `tables/TABLE_*.csv` |
 
-Spot check without the full run (about 1 min): `make application tables`
-reproduces Table 9 and Supporting Information Table S3 from the raw data
-archive, and `make test` checks the encode/decode round trip.
+Spot check without the full run (about 1 min; needs the intermediate
+results shipped in the Data and Software archive under `FINAL_RESULTS/`
+and `analysis/`):
+
+    make application
+    python3 scripts/make_tables.py
+    make test
+
+This reproduces Table 9 and Supporting Information Table S4 from the raw
+data archive and regenerates all tables from the stored intermediate
+results. (`make tables` alone would first rerun every simulation.)
 
 Seeds are fixed in each script (`numpy.random.default_rng` with explicit
 integer seeds). Replicate counts are set in the `Makefile`
