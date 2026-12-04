@@ -1,0 +1,23 @@
+{
+  "ledger_version": 1,
+  "sources": [
+    {
+      "file": "survival_3.2-13.tar.gz",
+      "description": "CRAN source package of the R package survival, version 3.2-13 (contains data/cancer.rda with the NCCTG lung cancer data frame 'lung')",
+      "source_url": "https://cran.r-project.org/src/contrib/Archive/survival/survival_3.2-13.tar.gz",
+      "identifier": "survival 3.2-13 (Date/Publication 2021-08-24 12:50:02 UTC)",
+      "dataset": "lung (NCCTG Lung Cancer Data), documented in survival/man/lung.Rd",
+      "original_study": "Loprinzi CL et al. (1994). Prospective evaluation of prognostic variables from patient-completed questionnaires. Journal of Clinical Oncology 12(3):601-607.",
+      "retrieved_utc": "2026-12-04T05:16:09Z",
+      "retrieval_method": "HTTP GET with curl, no authentication, HTTP 200",
+      "retrieval_conditions": "complete file; no pagination; no filtering",
+      "size_bytes": 6545339,
+      "sha256": "3fab9c0ba2c4e2b6a475207e2629a7f06a104c70093dfb768f50a7caac9a317f",
+      "license": "LGPL (>= 2), as declared in the package DESCRIPTION file",
+      "usage_terms": "Public, de-identified, openly redistributed with the R package survival; no credentials or data-use agreement required",
+      "derived_files": [
+        "data/derived/ncctg_lung.csv (scripts/prepare_application_data.py)"
+      ]
+    }
+  ]
+}

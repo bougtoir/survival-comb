@@ -360,6 +360,28 @@ def rev_fig2_anatomy():
     plt.close(fig)
 
 
+MANUSCRIPT_FIGURES = [
+    "FIGURE_1", "FIGURE_2_anatomy", "FIGURE_3_capacity", "FIGURE_4_envelope",
+    "FIGURE_5_timing", "FIGURE_6_comparator", "FIGURE_7_transmission",
+    "FIGURE_8_tradeoff", "FIGURE_9_levels", "FIGURE_10_reanalysis",
+    "FIGURE_11_application"]
+
+
+def export_tiffs():
+    """LZW TIFF copies of the manuscript figures for journal upload."""
+    from PIL import Image
+    out = os.path.join(os.path.dirname(FIG), "figures_tiff")
+    os.makedirs(out, exist_ok=True)
+    for stem in MANUSCRIPT_FIGURES:
+        src = os.path.join(FIG, stem + ".png")
+        if os.path.exists(src):
+            im = Image.open(src)
+            dpi = im.info.get("dpi", (300, 300))
+            im.convert("RGB").save(os.path.join(out, stem + ".tiff"),
+                                   compression="tiff_lzw",
+                                   dpi=tuple(round(v) for v in dpi))
+
+
 if __name__ == "__main__":
     rev_fig2_anatomy()
     fig1_reader()
@@ -373,4 +395,5 @@ if __name__ == "__main__":
     rev_fig6_comparator()
     rev_fig9_reanalysis()
     rev_fig10_envelope()
+    export_tiffs()
     print("figures written to", FIG)

@@ -76,8 +76,46 @@ wt(cap[["panel", "stratum", "n", "acceptance", "cond_exact",
    "TABLE_2_capacity.csv")
 
 # headline vector/raster summaries for the manuscript
-for src, name in [("benchmark_vector.csv", "TABLE_9_vector_results.csv"),
-                  ("benchmark_raster.csv", "TABLE_10_raster_results.csv")]:
+# full per-cell vector/raster results (Supporting Information S2, S3)
+for src, name in [("benchmark_vector.csv", "TABLE_S2_vector_results.csv"),
+                  ("benchmark_raster.csv", "TABLE_S3_raster_results.csv")]:
     wt(rd(src), name)
+
+# T9: real-data application (NCCTG lung by sex), source vs decoded;
+# S4: per-path event-process recovery for the application figure
+APP_LABELS = {
+    "median_Male": "Median survival, men (days)",
+    "median_Male_lo": "  95% CI lower", "median_Male_hi": "  95% CI upper",
+    "median_Female": "Median survival, women (days)",
+    "median_Female_lo": "  95% CI lower", "median_Female_hi": "  95% CI upper",
+    "S365_Male": "Survival at 365 days, men",
+    "S365_Female": "Survival at 365 days, women",
+    "RMST730_Male": "RMST to 730 days, men (days)",
+    "RMST730_Female": "RMST to 730 days, women (days)",
+    "RMST730_diff": "RMST difference, women - men (days)",
+    "logrank_chi2": "Log-rank chi-square", "logrank_p": "Log-rank p",
+    "cox_HR": "Cox HR, women vs men", "cox_HR_lo": "  95% CI lower",
+    "cox_HR_hi": "  95% CI upper", "cox_p": "Cox p"}
+app = rd("application_lung_analysis.csv")
+app.insert(0, "estimand", app.quantity.map(APP_LABELS).fillna(app.quantity))
+app = app.drop(columns="quantity").rename(columns={
+    "source": "Source data", "decoded_vector": "Decoded (vector)",
+    "abs_diff_vector": "Absolute difference",
+    "rel_diff_vector": "Relative difference"})
+wt(app, "TABLE_9_application.csv")
+wt(rd("application_lung_recovery.csv"), "TABLE_S4_application_recovery.csv")
+
+# S1: broad scenario sweep (run_simulations.py) by N x censoring x path
+sw = pd.read_csv(os.path.join(ANA, "simulation_summary.csv"))
+paths = (pd.read_csv(os.path.join(ANA, "reconstruction_detail.csv"))
+           .groupby("scenario").path.first())
+sw["path"] = sw.scenario.map(paths)
+sw["N"] = sw.scenario.str.extract(r"N(\d+)", expand=False).astype(int)
+sw["censoring_pct"] = sw.scenario.str.extract(r"_c(\d+)_", expand=False).astype(int)
+s4 = (sw.groupby(["N", "path", "censoring_pct"])
+        .agg(scenarios=("scenario", "size"), exact_rate=("exact_rate", "mean"),
+             time_recall=("time_recall", "mean"), cap_util=("cap_util", "mean"))
+        .reset_index())
+wt(s4, "TABLE_S1_scenario_sweep.csv")
 
 print("tables written to", TBL)

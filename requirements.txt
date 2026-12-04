@@ -1,8 +1,11 @@
-numpy
-pandas
-matplotlib
-scipy
-Pillow
-pytest
-python-docx
-lifelines
+# Versions used for the submitted results (Python 3.10.12, Ubuntu 22.04).
+numpy==2.2.6
+pandas==2.3.3
+matplotlib==3.10.9
+scipy==1.15.3
+Pillow==12.3.0
+lifelines==0.30.0
+pyreadr==0.5.9
+pytest==9.2.0
+# manuscript builder only (not part of the public code package)
+python-docx==1.2.0

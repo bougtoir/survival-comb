@@ -1,2 +1,9 @@
 __pycache__/
 *.pyc
+data/derived/
+analysis/
+FINAL_RESULTS/
+figures/
+figures_tiff/
+tables/
+manuscript/
